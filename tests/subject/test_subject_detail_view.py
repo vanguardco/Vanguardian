@@ -170,6 +170,13 @@ class SubjectDetailViewEventAttestationTests(SimpleTestCase):
     def setUp(self):
         self.view = SubjectDetailView()
         self.view.get_study_id = lambda: 1
+        self.view.object = SimpleNamespace(site_id=2)
+        permission_patcher = patch(
+            "apps.subject.presentation.web.views.detail.user_can_access_permission",
+            return_value=True,
+        )
+        self.permission_check = permission_patcher.start()
+        self.addCleanup(permission_patcher.stop)
 
     def test_hides_attestation_policy_without_required_permission(self):
         panel = self.view._with_event_attestation_urls(
@@ -360,6 +367,42 @@ class SubjectDetailViewEventAttestationTests(SimpleTestCase):
         self.assertFalse(panel["has_policies"])
         self.assertEqual(panel["policies"], [])
         self.assertEqual(panel["history"], history)
+
+    def test_certification_permission_does_not_grant_history_access(self):
+        self.view.request = SimpleNamespace(user=SimpleNamespace(id=7, is_superuser=False))
+        self.permission_check.return_value = False
+        for viewonly in (False, True):
+            with self.subTest(viewonly=viewonly):
+                source_panel = {
+                    "has_policies": True,
+                    "visit_is_certified": False,
+                    "policies": [
+                        {
+                            "policy_id": 51,
+                            "readiness": {"permission_allowed": True, "can_submit": True},
+                        }
+                    ],
+                    "history": [{"id": 91, "status": "INVALIDATED"}],
+                }
+                with patch(
+                    "apps.subject.presentation.web.views.detail.get_event_attestation_panel_for_event_instance",
+                    return_value=source_panel,
+                ):
+                    panel = self.view._build_event_attestation_panel(
+                        is_form_verification_mode=not viewonly,
+                        is_subject_detail_viewonly_mode=viewonly,
+                        focused_event={"id": 262},
+                        subject_id=11,
+                    )
+
+                self.assertEqual(panel["history"], [])
+                self.assertEqual(bool(panel["policies"]), not viewonly)
+                self.permission_check.assert_called_with(
+                    self.view.request.user,
+                    "EVENT_ATTESTATION.VIEW",
+                    study_id=1,
+                    site_id=2,
+                )
 
 
 class _PeriodOverrideAvailabilityServiceStub:

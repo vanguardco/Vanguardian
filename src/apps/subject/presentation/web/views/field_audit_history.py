@@ -13,7 +13,7 @@ class SubjectFieldAuditHistoryView(
     SubjectAbstractVerifyStudy,
     View,
 ):
-    permission_required = "SUBJECT.VIEW"
+    permission_required = "FIELD_AUDIT_HISTORY.VIEW"
     authorization_scope = "STUDY_SITE"
     require_site_context = True
     raise_exception = True
