@@ -454,18 +454,13 @@ class SubjectDetailView(
                         datacapture_submit_url = reverse("datacapture:page_submit", kwargs=url_kw)
                         datacapture_delete_draft_url = reverse("datacapture:page_delete_draft", kwargs=url_kw)
                     if focused_event:
-                        field_audit_history_url = reverse(
-                            "subject:subject_field_audit_history",
-                            kwargs={
-                                "study_id": self.get_study_id(),
-                                "subject_id": subject.pk,
-                                "visit_id": int(focused_event["id"]),
-                                "crf_template_id": template_id,
-                            },
+                        field_audit_history_url = self._build_field_audit_history_url(
+                            subject_id=subject.pk,
+                            site_id=subject.site_id,
+                            event_instance_id=int(focused_event["id"]),
+                            crf_template_id=template_id,
+                            event_form_binding_id=focused_form.get("id"),
                         )
-                        form_binding_id = str(focused_form.get("id") or "").strip()
-                        if form_binding_id:
-                            field_audit_history_url = f"{field_audit_history_url}?form={form_binding_id}"
                 except (TypeError, ValueError):
                     focused_form_fields = []
                     focused_page_status = ""
@@ -829,6 +824,7 @@ class SubjectDetailView(
 
         event_attestation_panel = self._build_event_attestation_panel(
             is_form_verification_mode=is_form_verification_mode,
+            is_subject_detail_viewonly_mode=is_subject_detail_viewonly_mode,
             focused_event=focused_event,
             subject_id=subject.pk,
         )
@@ -1029,6 +1025,34 @@ class SubjectDetailView(
             for permission_code in CRF_DATA_CHANGE_PERMISSIONS
         )
 
+    def _build_field_audit_history_url(
+        self,
+        *,
+        subject_id: int,
+        site_id: int,
+        event_instance_id: int,
+        crf_template_id: int,
+        event_form_binding_id=None,
+    ) -> str:
+        if not user_can_access_permission(
+            self.request.user,
+            "FIELD_AUDIT_HISTORY.VIEW",
+            study_id=self.get_study_id(),
+            site_id=site_id,
+        ):
+            return ""
+        url = reverse(
+            "subject:subject_field_audit_history",
+            kwargs={
+                "study_id": self.get_study_id(),
+                "subject_id": subject_id,
+                "visit_id": event_instance_id,
+                "crf_template_id": crf_template_id,
+            },
+        )
+        form_binding_id = str(event_form_binding_id or "").strip()
+        return f"{url}?form={form_binding_id}" if form_binding_id else url
+
     def _with_event_attestation_urls(
         self,
         panel: dict | None,
@@ -1079,8 +1103,9 @@ class SubjectDetailView(
         is_form_verification_mode: bool,
         focused_event: dict | None,
         subject_id: int,
+        is_subject_detail_viewonly_mode: bool = False,
     ) -> dict | None:
-        if not is_form_verification_mode or not focused_event:
+        if not (is_form_verification_mode or is_subject_detail_viewonly_mode) or not focused_event:
             return None
         try:
             event_instance_id = int(focused_event["id"])
@@ -1090,6 +1115,16 @@ class SubjectDetailView(
                 actor_is_superuser=bool(getattr(self.request.user, "is_superuser", False)),
                 language_code=get_language(),
             )
+            if not user_can_access_permission(
+                self.request.user,
+                "EVENT_ATTESTATION.VIEW",
+                study_id=self.get_study_id(),
+                site_id=self.object.site_id,
+            ):
+                panel = {**panel, "history": []}
+            if is_subject_detail_viewonly_mode:
+                # Attestation actions are only available in verification mode.
+                panel = {**panel, "has_policies": False, "policies": []}
             return self._with_event_attestation_urls(
                 panel,
                 subject_id=subject_id,

@@ -229,7 +229,7 @@
                  tabindex="0"
                  data-subject-sidebar-resizer></div>
             <main class="subject-detail-screen__content">
-                {% if is_form_verification_mode and event_attestation_panel and event_attestation_panel.has_policies %}
+                {% if is_form_verification_mode or is_subject_detail_viewonly_mode %}
                     {% include "subject/includes/event_attestation_panel.html" %}
                 {% endif %}
                 {% if is_form_verification_mode %}
@@ -304,6 +304,9 @@
             {% endif %}
             {{ reason_required_field_keys|json_script:"datacapture-reason-required-field-keys-payload" }}
         {% endif %}
+        {% if field_audit_history_url and not is_subject_detail_viewonly_mode %}
+            {% include "subject/includes/field_audit_history_modal.html" %}
+        {% endif %}
         {% if not is_form_verification_mode and not is_subject_detail_viewonly_mode %}
             <div class="subject-detail-screen__reason-modal-backdrop"
                  hidden
@@ -338,50 +341,6 @@
                     </footer>
                 </div>
             </div>
-            {% if field_audit_history_url %}
-                <div class="subject-detail-screen__audit-history-modal-backdrop"
-                     hidden
-                     data-field-audit-history-modal>
-                    <div class="subject-detail-screen__audit-history-modal"
-                         role="dialog"
-                         aria-modal="true"
-                         aria-labelledby="field-audit-history-modal-title">
-                        <header class="subject-detail-screen__audit-history-modal-header">
-                            <h3 id="field-audit-history-modal-title"
-                                data-field-audit-history-modal-title>{% trans "AUDIT HISTORY" %}</h3>
-                        </header>
-                        <div class="subject-detail-screen__audit-history-modal-body">
-                            <p class="subject-detail-screen__audit-history-loading"
-                               hidden
-                               data-field-audit-history-loading>{% trans "Loading audit history..." %}</p>
-                            <div class="subject-detail-screen__audit-history-table-wrap">
-                                <table class="subject-detail-screen__audit-history-table">
-                                    <thead>
-                                        <tr>
-                                            <th>{% trans "Audit Event" %}</th>
-                                            <th>{% trans "Changed At" %}</th>
-                                            <th>{% trans "Changed By" %}</th>
-                                            <th>{% trans "Field Name" %}</th>
-                                            <th>{% trans "Value From" %}</th>
-                                            <th>{% trans "Value To" %}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody data-field-audit-history-table-body>
-                                        <tr data-field-audit-history-empty-row>
-                                            <td colspan="6" class="subject-detail-screen__audit-history-empty">{% trans "No audit history available." %}</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                        <footer class="subject-detail-screen__audit-history-modal-footer">
-                            <button type="button"
-                                    class="entity-table__footer-button entity-table__footer-button--secondary"
-                                    data-field-audit-history-modal-close>{% trans "Close" %}</button>
-                        </footer>
-                    </div>
-                </div>
-            {% endif %}
             <div class="subject-detail-screen__loading"
                  hidden
                  data-datacapture-loading

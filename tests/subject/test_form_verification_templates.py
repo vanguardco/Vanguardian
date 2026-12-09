@@ -272,6 +272,144 @@ class FormVerificationTemplateTests(SimpleTestCase):
         self.assertNotIn("data-event-attestation-revoke", rendered)
         self.assertNotIn("subject_event_attestation.js", rendered)
 
+    def test_history_is_visible_in_both_read_modes_without_attestation_permissions(self):
+        for mode in ("verification", "viewonly"):
+            for status in ("ACTIVE", "REVOKED", "INVALIDATED", "SUPERSEDED"):
+                with self.subTest(mode=mode, status=status):
+                    rendered = self._render_subject_detail_verification_screen(
+                        is_form_verification_mode=mode == "verification",
+                        is_subject_detail_viewonly_mode=mode == "viewonly",
+                        event_attestation_panel={
+                            "has_policies": False,
+                            "visit_is_certified": False,
+                            "policies": [],
+                            "history": [
+                                {
+                                    "action_label": "Certify",
+                                    "status": status,
+                                    "signer_name": "Data Assurance User",
+                                    "attested_at": "2026-08-10T10:00:00+07:00",
+                                }
+                            ],
+                        },
+                    )
+
+                    self.assertIn("Attestation history", rendered)
+                    self.assertIn(status, rendered)
+                    self.assertIn("Data Assurance User", rendered)
+                    self.assertIn("2026-08-10T10:00:00+07:00", rendered)
+                    self.assertRegex(rendered, r'class="subject-event-attestation__history"\s+open')
+                    self.assertNotIn("data-event-attestation-policy", rendered)
+                    self.assertNotIn("data-event-attestation-submit", rendered)
+                    self.assertNotIn("data-event-attestation-revoke", rendered)
+                    self.assertNotIn("subject_event_attestation.js", rendered)
+
+    def test_viewonly_screen_hides_attestation_actions_even_for_authorized_signer(self):
+        rendered = self._render_subject_detail_verification_screen(
+            is_form_verification_mode=False,
+            is_subject_detail_viewonly_mode=True,
+            event_attestation_panel={
+                "has_policies": True,
+                "visit_is_certified": False,
+                "policies": [
+                    {
+                        "dialog_title": "Certify Visit",
+                        "action_label": "Certify",
+                        "readiness": {"permission_allowed": True, "can_submit": True},
+                        "submit_url": "/api/attest/",
+                        "revoke_url": "/api/revoke/",
+                    }
+                ],
+                "history": [{"action_label": "Certify", "status": "REVOKED"}],
+            },
+        )
+
+        self.assertIn("Attestation history", rendered)
+        self.assertNotIn("data-event-attestation-submit", rendered)
+        self.assertNotIn("data-event-attestation-revoke", rendered)
+        self.assertNotIn("subject_event_attestation.js", rendered)
+
+    def test_viewonly_screen_shows_current_certification_and_history(self):
+        certification = {
+            "action_label": "Certify",
+            "status": "ACTIVE",
+            "signer_name": "Data Assurance User",
+            "attested_at": "2026-08-10T10:00:00+07:00",
+            "scope_digest": "certified-scope-digest",
+        }
+        rendered = self._render_subject_detail_verification_screen(
+            is_form_verification_mode=False,
+            is_subject_detail_viewonly_mode=True,
+            event_attestation_panel={
+                "has_policies": False,
+                "visit_is_certified": True,
+                "current_certification": certification,
+                "policies": [],
+                "history": [certification],
+            },
+        )
+
+        self.assertIn("data-event-attestation-certified-status", rendered)
+        self.assertIn("Data Assurance User", rendered)
+        self.assertIn("Attestation history", rendered)
+        self.assertNotIn("data-event-attestation-submit", rendered)
+        self.assertNotIn("data-event-attestation-revoke", rendered)
+
+    def test_verification_renders_audit_history_for_each_field_even_when_review_is_locked(self):
+        audit_url = "/api/studies/3/subjects/27/events/369/forms/40/audit-history/?form=628"
+        rows = [
+            {
+                "field_template_id": 50,
+                "field_key": field_key,
+                "brief_description": "Medication",
+                "display_value": "Paracetamol",
+            }
+            for field_key in ("MED_NAME", "MED_NAME__repeat_2")
+        ]
+        for show_actions in (True, False):
+            with self.subTest(show_actions=show_actions):
+                rendered = self._render_subject_detail_verification_screen(
+                    field_audit_history_url=audit_url,
+                    form_verification_review=SimpleNamespace(header={}, rows=rows),
+                    form_verification_fields_locked=True,
+                    form_verification_query_actions_locked=True,
+                    form_verification_show_field_checkboxes=False,
+                    form_verification_show_actions_column=show_actions,
+                )
+
+                self.assertEqual(rendered.count("data-field-audit-history-modal-trigger"), 2)
+                self.assertEqual(rendered.count("data-field-audit-history-modal>"), 1)
+                self.assertIn(f'data-audit-history-url="{audit_url}"', rendered)
+                self.assertIn('data-field-template-id="50"', rendered)
+                self.assertIn('data-field-key="MED_NAME"', rendered)
+                self.assertIn('data-field-key="MED_NAME__repeat_2"', rendered)
+                self.assertIn("images/datacapture/history.svg", rendered)
+                self.assertIn("subject_field_audit_history_modal.js", rendered)
+                audit_button = self._action_button_markup(rendered, "data-field-audit-history-modal-trigger")
+                self.assertIn('aria-label="Audit History"', audit_button)
+                self.assertNotIn("disabled", audit_button)
+                self.assertNotIn("hidden", audit_button)
+                self.assertNotIn("data-datacapture-reason-modal", rendered)
+
+    def test_data_entry_keeps_shared_field_audit_history_modal(self):
+        rendered = self._render_subject_detail_verification_screen(
+            is_form_verification_mode=False,
+            field_audit_history_url="/api/field-audit-history/?form=628",
+        )
+
+        self.assertEqual(rendered.count("data-field-audit-history-modal>"), 1)
+        self.assertIn("subject_field_audit_history_modal.js", rendered)
+        self.assertIn("data-datacapture-reason-modal", rendered)
+        for column in ("Audit Event", "Changed At", "Changed By", "Field Name", "Value From", "Value To"):
+            self.assertIn(column, rendered)
+
+    def test_field_audit_history_controls_are_absent_without_endpoint(self):
+        rendered_table = self._render_field_review_table(show_checkboxes=True)
+        rendered_screen = self._render_subject_detail_verification_screen()
+
+        self.assertNotIn("data-field-audit-history-modal-trigger", rendered_table)
+        self.assertNotIn("data-field-audit-history-modal>", rendered_screen)
+
     def test_verification_screen_loads_readonly_validation_issue_modal(self):
         rendered = self._render_subject_detail_verification_screen()
 
