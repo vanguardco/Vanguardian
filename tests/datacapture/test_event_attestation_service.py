@@ -369,6 +369,48 @@ class DataCaptureEventAttestationServiceTests(SimpleTestCase):
         self.assertTrue(panel["current_certification"]["is_current_scope"])
         self.assertTrue(panel["policies"][0]["is_current_certification"])
 
+    def test_history_reader_without_action_permissions_cannot_certify_or_revoke(self):
+        repository = _EventAttestationRepository()
+        repository.history.append(
+            self._attestation_record(
+                action_kind="CERTIFICATION",
+                status="INVALIDATED",
+                scope_digest="old-scope",
+            )
+        )
+        service = self._service(
+            policy=_policy(
+                action_kind="CERTIFICATION",
+                required_permission_code="EVENT_CERTIFICATION.CERTIFY",
+                required_role_code="DATA_ASSURANCE",
+            ),
+            repository=repository,
+            permission_checker=lambda **kwargs: SimpleNamespace(is_allowed=False),
+        )
+
+        panel = service.get_panel(event_instance_id=11, actor_user_id=7)
+
+        self.assertEqual(panel["history"][0]["status"], "INVALIDATED")
+        self.assertFalse(panel["policies"][0]["readiness"]["permission_allowed"])
+        self.assertFalse(panel["policies"][0]["readiness"]["can_submit"])
+        with self.assertRaisesRegex(DataCaptureValidationError, "Permission denied"):
+            self._without_db_atomic(
+                service.attest_event_for_policy,
+                event_instance_id=11,
+                attestation_policy_id=51,
+                actor_user_id=7,
+                confirmation_accepted=True,
+            )
+        with self.assertRaisesRegex(DataCaptureValidationError, "Permission denied"):
+            self._without_db_atomic(
+                service.revoke_event_attestation,
+                event_attestation_id=91,
+                actor_user_id=7,
+                reason_text="Not permitted.",
+            )
+        self.assertEqual(repository.created, [])
+        self.assertEqual(repository.revoked, [])
+
     def test_attest_event_persists_record_when_confirmation_is_accepted(self):
         repository = _EventAttestationRepository()
         service = self._service(repository=repository)

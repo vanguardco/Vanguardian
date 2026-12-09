@@ -49,6 +49,22 @@
                             </div>
                         {% endif %}
                         <span class="subject-form-verification-review__field-label">{{ row.brief_description }}</span>
+                        {% if field_audit_history_url %}
+                            <button type="button"
+                                    class="subject-form-query-indicator subject-form-query-indicator--audit-history"
+                                    data-field-audit-history-modal-trigger
+                                    data-audit-history-url="{{ field_audit_history_url|escape }}"
+                                    data-field-template-id="{{ row.field_template_id }}"
+                                    data-field-key="{{ row.field_key|escape }}"
+                                    data-field-label="{{ row.brief_description|escape }}"
+                                    title="{% trans 'Audit History' %}"
+                                    aria-label="{% trans 'Audit History' %}">
+                                <span class="svg-icon"
+                                      aria-hidden="true"
+                                      style="--icon-url: url('{% static 'images/datacapture/history.svg' %}')"></span>
+                                <span class="subject-form-query-indicator__sr-only">{% trans "Audit History" %}</span>
+                            </button>
+                        {% endif %}
                     </td>
                     <td>{% subject_field_review_display_value row LANGUAGE_CODE %}</td>
                     <td data-open-query-count>{{ row.open_query_count }}</td>

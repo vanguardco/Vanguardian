@@ -1,5 +1,5 @@
 {% load i18n %}
-{% if is_form_verification_mode and event_attestation_panel and event_attestation_panel.has_policies %}
+{% if event_attestation_panel.has_policies or event_attestation_panel.history %}
     <section class="subject-event-attestation"
              aria-label="{% trans 'Event review and certification' %}">
         <header class="subject-event-attestation__header">
@@ -64,7 +64,7 @@
                         </div>
                     </dl>
                 </article>
-            {% else %}
+            {% elif is_form_verification_mode %}
                 {% for policy in event_attestation_panel.policies %}
                 <article class="subject-event-attestation__policy"
                          data-event-attestation-policy>
@@ -164,7 +164,7 @@
         </div>
         {% if event_attestation_panel.history %}
             <details class="subject-event-attestation__history"
-                     {% if event_attestation_panel.visit_is_certified %}open{% endif %}>
+                     {% if event_attestation_panel.visit_is_certified or not event_attestation_panel.has_policies %}open{% endif %}>
                 <summary>{% trans "Attestation history" %}</summary>
                 <ol>
                     {% for row in event_attestation_panel.history %}

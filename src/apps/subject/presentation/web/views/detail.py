@@ -829,6 +829,7 @@ class SubjectDetailView(
 
         event_attestation_panel = self._build_event_attestation_panel(
             is_form_verification_mode=is_form_verification_mode,
+            is_subject_detail_viewonly_mode=is_subject_detail_viewonly_mode,
             focused_event=focused_event,
             subject_id=subject.pk,
         )
@@ -1079,8 +1080,9 @@ class SubjectDetailView(
         is_form_verification_mode: bool,
         focused_event: dict | None,
         subject_id: int,
+        is_subject_detail_viewonly_mode: bool = False,
     ) -> dict | None:
-        if not is_form_verification_mode or not focused_event:
+        if not (is_form_verification_mode or is_subject_detail_viewonly_mode) or not focused_event:
             return None
         try:
             event_instance_id = int(focused_event["id"])
@@ -1090,6 +1092,9 @@ class SubjectDetailView(
                 actor_is_superuser=bool(getattr(self.request.user, "is_superuser", False)),
                 language_code=get_language(),
             )
+            if is_subject_detail_viewonly_mode:
+                # Subject access permits reading history; actions belong to verification mode.
+                panel = {**panel, "has_policies": False, "policies": []}
             return self._with_event_attestation_urls(
                 panel,
                 subject_id=subject_id,
