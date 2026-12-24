@@ -473,6 +473,44 @@ class FormFieldReviewTableServiceTests(SimpleTestCase):
 
         self.assertIs(review["rows"][0]["active_query_is_answered"], True)
 
+    def test_renders_messages_for_answered_query_context(self):
+        service = FormFieldReviewTableService(
+            reconcile_read_service=_AnsweredQueryContextReadService(),
+        )
+        with patch(
+            "apps.subject.application.services.form_field_review_table."
+            "DjangoSubjectEventInstanceScheduleReadRepository.get_event_start_datetime",
+            return_value=None,
+        ):
+            review = service.build_for_verification(
+                subject_code="S-001",
+                site_id=1,
+                event_name="Visit 1",
+                event_instance_id=1,
+                form_name="Vitals",
+                form_status="submitted",
+                entry_version="1",
+                entry_updated_at=None,
+                entry_updated_by_id=None,
+                field_templates_payload=[
+                    {
+                        "id": 11,
+                        "field_key": "sex",
+                        "label": "Sex",
+                    },
+                ],
+                entry_payload={},
+                page_state_id=23,
+            )
+
+        row = review["rows"][0]
+        self.assertEqual(row["active_query_id"], 101)
+        self.assertEqual(row["active_query_status"], "answered")
+        self.assertEqual(
+            [message["text"] for message in row["query_messages"]],
+            ["Please update the source value"],
+        )
+
     def test_sets_active_query_can_respond_for_any_current_user(self):
         service = FormFieldReviewTableService(reconcile_read_service=_ParticipantQueryReadService())
         with patch(
@@ -607,6 +645,35 @@ class _AnsweredQueryReadService(_NoQueryReadService):
 
     def list_latest_active_query_answered_flags_by_page_state_and_field_templates(self, **kwargs):
         return {11: True}
+
+
+class _AnsweredQueryContextReadService(_AnsweredQueryReadService):
+    def count_open_queries_by_page_state_field_paths(self, **kwargs):
+        return {(11, "$.sex"): 1}
+
+    def list_latest_active_query_contexts_by_page_state_and_field_templates(self, **kwargs):
+        return {
+            (11, "$.sex"): {
+                "active_query_id": 101,
+                "opened_by_id": 8,
+                "assigned_to_id": 9,
+                "active_query_status": "answered",
+                "active_query_is_answered": True,
+            },
+        }
+
+    def list_latest_query_messages_by_dataquery_ids(self, **kwargs):
+        return {
+            101: [
+                {
+                    "dataquery_id": 101,
+                    "text": "Please update the source value",
+                    "status": "comment",
+                    "created_at": None,
+                    "opened_by_id": None,
+                },
+            ],
+        }
 
 
 class _ParticipantQueryReadService(_NoQueryReadService):

@@ -30,7 +30,7 @@ services:
       - workflow
 
   adminer:
-    image: adminer:4.8.1
+    image: adminer:latest
     container_name: vanguardian-adminer
     restart: unless-stopped
     depends_on:
@@ -75,37 +75,8 @@ services:
     networks:
       - workflow
 
-  mosquitto:
-    image: eclipse-mosquitto:2
-    container_name: vanguardian-mosquitto
-    restart: unless-stopped
-    ports:
-      - "1883:1883"
-      - "9001:9001"
-    volumes:
-      - ./mosquitto/config:/mosquitto/config:ro
-      - mosquitto_data:/mosquitto/data
-      - mosquitto_log:/mosquitto/log
-    networks:
-      - workflow
-
-  # sonic:
-  #   image: valeriansaliou/sonic:v1.4.9
-  #   container_name: vanguardian-sonic
-  #   restart: unless-stopped
-  #   ports:
-  #     - "1491:1491"
-  #   volumes:
-  #     - ./sonic/sonic.cfg:/etc/sonic.cfg:ro
-  #     - sonic_data:/var/lib/sonic/store
-  #   networks:
-  #     - workflow
-
 volumes:
   mariadb_data:
-  mosquitto_data:
-  mosquitto_log:
-  # sonic_data:
   nodered_data:
 
 networks:

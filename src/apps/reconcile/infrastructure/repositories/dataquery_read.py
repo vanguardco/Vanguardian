@@ -289,7 +289,7 @@ class DjangoReconcileDataQueryReadRepository:
             ReconcileDataQuery.objects.filter(
                 page_state_id=page_state_id,
                 deleted=False,
-                status=ReconcileDataQueryStatusChoices.OPEN,
+                status__in=self._active_query_statuses(),
                 field_template_id__isnull=False,
                 field_template_id__in=field_template_ids,
             )
@@ -310,7 +310,7 @@ class DjangoReconcileDataQueryReadRepository:
             ReconcileDataQuery.objects.filter(
                 page_state_id=page_state_id,
                 deleted=False,
-                status=ReconcileDataQueryStatusChoices.OPEN,
+                status__in=self._active_query_statuses(),
                 field_template_id__isnull=False,
                 field_template_id__in=field_template_ids,
             )
