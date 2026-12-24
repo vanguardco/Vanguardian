@@ -668,6 +668,60 @@ class SubjectDetailNavigationRepeatingActionTests(SimpleTestCase):
             "/studies/1/subjects/20/?event=10&form=1",
         )
 
+    def test_readonly_repeating_child_focus_urls_preserve_mode(self):
+        event_navigation = [
+            {
+                "id": "11",
+                "forms": [
+                    {
+                        "id": "1",
+                        "title": "Vitals",
+                    }
+                ],
+                "repeat_event_instances": [
+                    {
+                        "id": "10",
+                        "forms": [
+                            {
+                                "id": "2",
+                                "title": "AE #1",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ]
+        view = SubjectDetailNavigationMixin()
+        view.object = SimpleNamespace(pk=20, study_id=1)
+        view.get_study_id = lambda: 1
+
+        for mode in ("verification", "viewonly"):
+            with (
+                self.subTest(mode=mode),
+                patch(
+                    "apps.subject.presentation.web.views.detail_navigation.reverse",
+                    return_value="/studies/1/subjects/20/",
+                ),
+            ):
+                navigation = view._with_readonly_mode_focus_urls(
+                    event_navigation,
+                    mode=mode,
+                )
+
+                repeat_item = navigation[0]["repeat_event_instances"][0]
+                self.assertEqual(
+                    navigation[0]["focus_url"],
+                    f"/studies/1/subjects/20/?mode={mode}&event=11",
+                )
+                self.assertEqual(
+                    repeat_item["focus_url"],
+                    f"/studies/1/subjects/20/?mode={mode}&event=10",
+                )
+                self.assertEqual(
+                    repeat_item["forms"][0]["focus_url"],
+                    f"/studies/1/subjects/20/?mode={mode}&event=10&form=2",
+                )
+
     def test_can_add_another_only_for_last_repeating_event_without_open_or_limit(self):
         self.assertFalse(
             SubjectDetailNavigationMixin._can_add_another_repeating_event(

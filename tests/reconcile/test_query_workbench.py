@@ -334,6 +334,80 @@ class QueryWorkbenchReaderTests(SimpleTestCase):
         self.assertEqual(queryset.ordered_by, ("-created_at", "-id"))
         self.assertEqual(threads[0]["message_text"], "Latest")
 
+    def test_repository_lists_answered_queries_as_active_field_contexts(self):
+        field_path = "groups.PHYSICAL_EXAM.items.IV_V9_D29_DATETIME"
+        manager = _ActiveQueryManagerStub(
+            rows=[
+                {
+                    "id": 60,
+                    "field_template_id": 3129,
+                    "field_path": field_path,
+                    "opened_by_id": 37,
+                    "assigned_to_id": 28,
+                    "status": "answered",
+                    "answered_at": None,
+                    "answered_by_id": 29,
+                }
+            ]
+        )
+
+        with patch(
+            "apps.reconcile.infrastructure.repositories.dataquery_read.ReconcileDataQuery.objects",
+            manager,
+        ):
+            contexts = (
+                DjangoReconcileDataQueryReadRepository()
+                .list_latest_active_query_contexts_by_page_state_and_field_templates(
+                    page_state_id=5276,
+                    field_template_ids=(3129,),
+                )
+            )
+
+        self.assertEqual(
+            manager.filter_kwargs["status__in"],
+            ("open", "answered", "resolved"),
+        )
+        self.assertEqual(
+            contexts[(3129, field_path)],
+            {
+                "active_query_id": 60,
+                "opened_by_id": 37,
+                "assigned_to_id": 28,
+                "active_query_status": "answered",
+                "active_query_is_answered": True,
+            },
+        )
+
+    def test_repository_counts_answered_queries_as_active_field_path_queries(self):
+        field_path = "groups.PHYSICAL_EXAM.items.IV_V9_D29_DATETIME"
+        manager = _ActiveQueryManagerStub(
+            rows=[
+                {
+                    "field_template_id": 3129,
+                    "field_path": field_path,
+                    "query_count": 1,
+                }
+            ]
+        )
+
+        with patch(
+            "apps.reconcile.infrastructure.repositories.dataquery_read.ReconcileDataQuery.objects",
+            manager,
+        ):
+            counts = (
+                DjangoReconcileDataQueryReadRepository()
+                .count_open_queries_by_page_state_field_paths(
+                    page_state_id=5276,
+                    field_template_ids=(3129,),
+                )
+            )
+
+        self.assertEqual(
+            manager.filter_kwargs["status__in"],
+            ("open", "answered", "resolved"),
+        )
+        self.assertEqual(counts, {(3129, field_path): 1})
+
     def test_repository_counts_open_queries_assigned_to_user(self):
         manager = _DataQueryManagerStub(count=7)
 
@@ -1241,6 +1315,33 @@ class _CountQuerySet:
 
     def count(self):
         return self._count
+
+
+class _ActiveQueryQuerySet:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def annotate(self, **kwargs):
+        return self
+
+    def order_by(self, *fields):
+        return self
+
+    def values(self, *fields):
+        return self
+
+    def __iter__(self):
+        return iter(self.rows)
+
+
+class _ActiveQueryManagerStub:
+    def __init__(self, *, rows):
+        self.queryset = _ActiveQueryQuerySet(rows)
+        self.filter_kwargs = None
+
+    def filter(self, **kwargs):
+        self.filter_kwargs = kwargs
+        return self.queryset
 
 
 class _WorkbenchRepository:

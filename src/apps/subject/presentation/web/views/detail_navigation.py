@@ -386,20 +386,27 @@ class SubjectDetailNavigationMixin:
         repeat_event_instances: list[dict],
         detail_url: str,
         add_another_url: str,
+        mode: str | None = None,
     ) -> list[dict]:
+        mode_query_prefix = f"mode={mode}&" if mode else ""
         payload = []
         for repeat_item in repeat_event_instances:
             forms_with_url = [
                 {
                     **form_item,
-                    "focus_url": f"{detail_url}?event={repeat_item['id']}&form={form_item['id']}",
+                    "focus_url": (
+                        f"{detail_url}?{mode_query_prefix}"
+                        f"event={repeat_item['id']}&form={form_item['id']}"
+                    ),
                 }
                 for form_item in repeat_item["forms"]
             ]
             payload.append(
                 {
                     **repeat_item,
-                    "focus_url": f"{detail_url}?event={repeat_item['id']}",
+                    "focus_url": (
+                        f"{detail_url}?{mode_query_prefix}event={repeat_item['id']}"
+                    ),
                     "add_another_url": add_another_url,
                     "forms": forms_with_url,
                 }
@@ -436,6 +443,12 @@ class SubjectDetailNavigationMixin:
                     **event_item,
                     "focus_url": f"{detail_url}?mode={mode}&event={event_item['id']}",
                     "forms": forms_with_url,
+                    "repeat_event_instances": self._with_repeat_event_focus_urls(
+                        repeat_event_instances=event_item.get("repeat_event_instances") or [],
+                        detail_url=detail_url,
+                        add_another_url="",
+                        mode=mode,
+                    ),
                 },
             )
         return payload
